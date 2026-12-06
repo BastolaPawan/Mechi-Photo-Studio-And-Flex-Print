@@ -14,6 +14,7 @@ model Offer {
   name         String
   category     String
   icon         String
+  imageData    String?
   targetCustomer String
   price        Int
   originalPrice Int?

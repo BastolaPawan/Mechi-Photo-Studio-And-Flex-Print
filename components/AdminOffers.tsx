@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 type Offer = {
   id: string; number: number; slug: string; name: string; category: string; icon: string;
+  imageData: string | null;
   targetCustomer: string; price: number; originalPrice: number | null; cost: number;
   included: string; bonus: string; scarcityText: string; guarantee: string; upsell: string;
   status: string; featured: boolean; badge: string | null; seasonTags: string[];
@@ -11,7 +12,7 @@ type Offer = {
 };
 
 const empty = (number = 1): Offer => ({
-  id: "", number, slug: "", name: "", category: "", icon: "⭐", targetCustomer: "",
+  id: "", number, slug: "", name: "", category: "", icon: "⭐", imageData: null, targetCustomer: "",
   price: 0, originalPrice: null, cost: 0, included: "", bonus: "", scarcityText: "",
   guarantee: "", upsell: "", status: "draft", featured: false, badge: null,
   seasonTags: [], slotsLimit: null, slotsClaimed: 0, startsAt: null, endsAt: null, sortOrder: number,
@@ -22,6 +23,25 @@ export default function AdminOffers({ initial }: { initial: Offer[] }) {
   const [editing, setEditing] = useState<Offer | null>(null);
   const [search, setSearch] = useState("");
   const margin = editing && editing.price > 0 ? ((editing.price - editing.cost) / editing.price) * 100 : 0;
+
+  function selectImage(file?: File) {
+    if (!file || !editing) return;
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+      alert("Choose a JPEG, PNG, WebP, or GIF image.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      alert("Image must be 2 MB or smaller.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") field("imageData", reader.result);
+      else alert("Could not read the selected image.");
+    };
+    reader.onerror = () => alert("Could not read the selected image.");
+    reader.readAsDataURL(file);
+  }
 
   async function save() {
     if (!editing) return;
@@ -72,6 +92,10 @@ export default function AdminOffers({ initial }: { initial: Offer[] }) {
             ] as const).map(([key,label,type]) => (
               <label key={key}>{label}<input type={type} value={String(editing[key] ?? "")} onChange={(event) => field(key, type === "number" ? Number(event.target.value) : event.target.value)} /></label>
             ))}
+            <label>Offer image <small>(JPEG, PNG, WebP, or GIF; up to 2 MB)</small>
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => selectImage(event.target.files?.[0])} />
+              {editing.imageData && <span className="admin-image-preview"><img src={editing.imageData} alt="Offer preview" /><button type="button" onClick={() => field("imageData", null)}>Remove image</button></span>}
+            </label>
             <label>Price<input type="number" value={editing.price} onChange={(event) => field("price", Number(event.target.value))} /></label>
             <label>Original price<input type="number" value={editing.originalPrice ?? ""} onChange={(event) => field("originalPrice", event.target.value ? Number(event.target.value) : null)} /></label>
             <label>Cost <small>(private)</small><input type="number" value={editing.cost} onChange={(event) => field("cost", Number(event.target.value))} /></label>

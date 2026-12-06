@@ -38,8 +38,9 @@ export default async function Page() {
   const visible = offers
     .filter((offer) => !offer.endsAt || offer.endsAt >= now)
     .filter((offer) => offer.slotsLimit == null || offer.slotsLimit - offer.slotsClaimed > 0)
-    .map(({ cost, status, createdAt, updatedAt, ...offer }) => ({
+    .map(({ cost, status, createdAt, updatedAt, imageData, ...offer }) => ({
       ...offer,
+      imageUrl: imageData ? `/api/offers/${encodeURIComponent(offer.slug)}/image` : null,
       startsAt: offer.startsAt?.toISOString() ?? null,
       endsAt: offer.endsAt?.toISOString() ?? null,
     }));

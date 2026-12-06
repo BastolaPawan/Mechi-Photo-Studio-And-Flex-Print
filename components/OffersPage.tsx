@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 type PublicOffer = {
   number: number; slug: string; name: string; category: string; icon: string;
+  imageUrl: string | null;
   price: number; originalPrice: number | null; included: string; scarcityText: string;
   badge: string | null; featured: boolean; seasonTags: string[]; slotsLimit: number | null;
   slotsClaimed: number; endsAt: string | null; sortOrder: number;
@@ -23,6 +24,7 @@ export default function OffersPage({ offers }: { offers: PublicOffer[] }) {
       {featured && (
         <section className="offers-hero">
           <article className="offers-hero-card">
+            {featured.imageUrl && <img className="offers-hero-image" src={featured.imageUrl} alt="" />}
             {featured.badge && <span className="offers-badge">{featured.badge}</span>}
             <span className="offers-hero-icon" aria-hidden="true">{featured.icon}</span>
             <p>Mangsir Wedding Season</p>
@@ -52,6 +54,7 @@ export default function OffersPage({ offers }: { offers: PublicOffer[] }) {
             const remaining = offer.slotsLimit == null ? null : Math.max(0, offer.slotsLimit - offer.slotsClaimed);
             return (
               <article className="offer-card" key={offer.slug}>
+                {offer.imageUrl && <img className="offer-card-image" src={offer.imageUrl} alt={offer.name} loading="lazy" />}
                 <div className="offer-card-top">
                   <span className="offer-icon" aria-hidden="true">{offer.icon}</span>
                   {offer.badge && <span className="offer-mini-badge">{offer.badge}</span>}

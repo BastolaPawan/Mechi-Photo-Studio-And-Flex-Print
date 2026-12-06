@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { hasDatabaseUrl, prisma } from "@/lib/prisma";
 import { SESSION_COOKIE, validSessionValue } from "@/lib/auth";
+import { decodeOfferImage } from "@/lib/offers";
 
 function allowed(request: Request) {
   const cookie = request.headers.get("cookie") || "";
@@ -10,7 +11,7 @@ function allowed(request: Request) {
 }
 
 function validateBody(body: Record<string, unknown>) {
-  const allowedKeys = ["number","slug","name","category","icon","targetCustomer","price","originalPrice","cost","included","bonus","scarcityText","guarantee","upsell","status","featured","badge","seasonTags","slotsLimit","slotsClaimed","startsAt","endsAt","sortOrder"];
+  const allowedKeys = ["number","slug","name","category","icon","imageData","targetCustomer","price","originalPrice","cost","included","bonus","scarcityText","guarantee","upsell","status","featured","badge","seasonTags","slotsLimit","slotsClaimed","startsAt","endsAt","sortOrder"];
   const unknown = Object.keys(body).filter((key) => !allowedKeys.includes(key));
   if (unknown.length) throw new Error("Unexpected fields");
   if (typeof body.slug !== "string" || !/^[a-z0-9-]+$/.test(body.slug)) throw new Error("Invalid slug");
@@ -22,6 +23,7 @@ function validateBody(body: Record<string, unknown>) {
   if (!["live","draft","archived"].includes(body.status as string)) throw new Error("Invalid status");
   if (!Array.isArray(body.seasonTags) || body.seasonTags.some((tag) => typeof tag !== "string")) throw new Error("Invalid tags");
   if (typeof body.featured !== "boolean") throw new Error("Invalid featured");
+  if (body.imageData != null && !decodeOfferImage(body.imageData)) throw new Error("Invalid offer image");
   return body;
 }
 

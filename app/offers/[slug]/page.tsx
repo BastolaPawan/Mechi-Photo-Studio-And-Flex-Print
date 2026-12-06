@@ -43,10 +43,12 @@ export default async function Page({ params }: { params: { slug: string } }) {
   });
   const publicOffer = {
     ...offer,
+    imageUrl: offer.imageData ? `/api/offers/${encodeURIComponent(offer.slug)}/image` : null,
     startsAt: offer.startsAt?.toISOString() ?? null,
     endsAt: offer.endsAt?.toISOString() ?? null,
   };
   delete (publicOffer as unknown as Record<string, unknown>).cost;
+  delete (publicOffer as unknown as Record<string, unknown>).imageData;
 
   return (
     <>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 type DetailOffer = {
   number: number; slug: string; name: string; category: string; icon: string;
+  imageUrl: string | null;
   targetCustomer: string; price: number; originalPrice: number | null;
   included: string; bonus: string; scarcityText: string; guarantee: string;
   upsell: string; badge: string | null; slotsLimit: number | null;
@@ -63,6 +64,7 @@ export default function OfferDetail({ offer, whatsappNumber, contactEmail, alter
   return (
     <main className="offer-detail">
       <section className="offer-detail-card">
+        {offer.imageUrl && <img className="offer-detail-image" src={offer.imageUrl} alt={offer.name} />}
         {offer.badge && <span className="offers-badge">{offer.badge}</span>}
         <span className="offer-detail-icon" aria-hidden="true">{offer.icon}</span>
         <h1>{offer.name}</h1>

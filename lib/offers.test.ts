@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comboCalculation, isOfferLiveWindow, marginPercent, profit, publicOffer, saving, slugify } from "./offers";
+import { comboCalculation, decodeOfferImage, isOfferLiveWindow, marginPercent, profit, publicOffer, saving, slugify } from "./offers";
 
 describe("offer utilities", () => {
   it("calculates profit and margin", () => {
@@ -28,5 +28,17 @@ describe("offer utilities", () => {
     const result = publicOffer({ slug: "test", cost: 100, status: "live", createdAt: new Date(), profit: 900 });
     expect(result).not.toHaveProperty("cost");
     expect(result).not.toHaveProperty("status");
+  });
+  it("serves offer images by URL without including image data in public responses", () => {
+    const result = publicOffer({ slug: "family-offer", imageData: "data:image/png;base64,abc" });
+    expect(result.imageUrl).toBe("/api/offers/family-offer/image");
+    expect(result).not.toHaveProperty("imageData");
+    expect(publicOffer({ slug: "no-image", imageData: null }).imageUrl).toBeNull();
+  });
+  it("accepts supported image data and rejects non-image payloads", () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString("base64");
+    expect(decodeOfferImage(`data:image/png;base64,${png}`)?.mediaType).toBe("image/png");
+    expect(decodeOfferImage("data:image/svg+xml;base64,PHN2Zz4=")).toBeNull();
+    expect(decodeOfferImage("data:image/png;base64,PHN2Zz4=")).toBeNull();
   });
 });

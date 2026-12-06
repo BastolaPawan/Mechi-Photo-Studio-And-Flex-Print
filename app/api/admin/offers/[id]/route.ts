@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hasDatabaseUrl, prisma } from "@/lib/prisma";
 import { validSessionValue } from "@/lib/auth";
+import { decodeOfferImage } from "@/lib/offers";
 
 function allowed(request: Request) {
   const match = (request.headers.get("cookie") || "").match(/(?:^|;\s*)mechi_admin_session=([^;]+)/);
@@ -13,9 +14,11 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   const data: Record<string, unknown> = {};
-  const fields = ["number","slug","name","category","icon","targetCustomer","price","originalPrice","cost","included","bonus","scarcityText","guarantee","upsell","status","featured","badge","seasonTags","slotsLimit","slotsClaimed","startsAt","endsAt","sortOrder"];
+  const fields = ["number","slug","name","category","icon","imageData","targetCustomer","price","originalPrice","cost","included","bonus","scarcityText","guarantee","upsell","status","featured","badge","seasonTags","slotsLimit","slotsClaimed","startsAt","endsAt","sortOrder"];
   for (const key of fields) if (key in body) data[key] = body[key];
   if (typeof data.slug === "string" && !/^[a-z0-9-]+$/.test(data.slug)) return NextResponse.json({ error: "Invalid slug" }, { status: 400 });
+  if ("imageData" in data && data.imageData != null && !decodeOfferImage(data.imageData))
+    return NextResponse.json({ error: "Invalid offer image" }, { status: 400 });
   if ("startsAt" in data) data.startsAt = data.startsAt ? new Date(data.startsAt as string) : null;
   if ("endsAt" in data) data.endsAt = data.endsAt ? new Date(data.endsAt as string) : null;
   try {
