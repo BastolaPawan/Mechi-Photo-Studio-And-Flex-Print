@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 type Offer = {
   id: string; number: number; slug: string; name: string; category: string; icon: string;
@@ -10,6 +10,12 @@ type Offer = {
   status: string; featured: boolean; badge: string | null; seasonTags: string[];
   slotsLimit: number | null; slotsClaimed: number; startsAt: string | null; endsAt: string | null; sortOrder: number;
 };
+
+const statusTabs = [
+  { value: "live", label: "Live" },
+  { value: "archived", label: "Archived" },
+  { value: "draft", label: "Draft" },
+] as const;
 
 const empty = (number = 1): Offer => ({
   id: "", number, slug: "", name: "", category: "", icon: "⭐", imageData: null, targetCustomer: "",
@@ -22,6 +28,9 @@ export default function AdminOffers({ initial }: { initial: Offer[] }) {
   const [offers, setOffers] = useState(initial);
   const [editing, setEditing] = useState<Offer | null>(null);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<(typeof statusTabs)[number]["value"]>("live");
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const margin = editing && editing.price > 0 ? ((editing.price - editing.cost) / editing.price) * 100 : 0;
 
   function selectImage(file?: File) {
@@ -44,14 +53,24 @@ export default function AdminOffers({ initial }: { initial: Offer[] }) {
   }
 
   async function save() {
-    if (!editing) return;
+    if (!editing || saving) return;
     const method = editing.id ? "PATCH" : "POST";
     const url = editing.id ? `/api/admin/offers/${editing.id}` : "/api/admin/offers";
-    const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(editing) });
-    if (!response.ok) { alert((await response.json()).error || "Save failed"); return; }
-    const saved = await response.json();
-    setOffers((current) => editing.id ? current.map((offer) => offer.id === saved.id ? saved : offer) : [saved, ...current]);
-    setEditing(null);
+    const wasEditing = Boolean(editing.id);
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(editing) });
+      const saved = await response.json();
+      if (!response.ok) throw new Error(saved.error || "Save failed");
+      setOffers((current) => wasEditing ? current.map((offer) => offer.id === saved.id ? saved : offer) : [saved, ...current]);
+      setEditing(null);
+      setFeedback({ type: "success", message: wasEditing ? "Offer changes saved successfully." : "Offer created successfully." });
+    } catch (error) {
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Could not save offer." });
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function update(id: string, patch: Partial<Offer>) {
@@ -75,12 +94,20 @@ export default function AdminOffers({ initial }: { initial: Offer[] }) {
     await update(offer.id, { slotsClaimed: offer.slotsClaimed + 1 });
   }
 
-  const filtered = offers.filter((offer) => `${offer.number} ${offer.name} ${offer.category}`.toLowerCase().includes(search.toLowerCase()));
+  const filtered = offers.filter((offer) =>
+    offer.status === statusFilter &&
+    `${offer.number} ${offer.name} ${offer.category}`.toLowerCase().includes(search.toLowerCase())
+  );
+  const statusCounts = statusTabs.reduce((counts, tab) => {
+    counts[tab.value] = offers.filter((offer) => offer.status === tab.value).length;
+    return counts;
+  }, { live: 0, archived: 0, draft: 0 });
   function field(key: keyof Offer, value: unknown) { if (editing) setEditing({ ...editing, [key]: value }); }
 
   return (
     <main className="admin-page">
-      <header className="admin-header"><div><p className="eyebrow"><span /> Admin</p><h1>Offers</h1></div><button type="button" onClick={() => setEditing(empty(Math.max(0, ...offers.map((o) => o.number)) + 1))}>+ Add offer</button></header>
+      <header className="admin-header"><div><p className="eyebrow"><span /> Admin</p><h1>Offers</h1></div><button type="button" onClick={() => { setFeedback(null); setEditing(empty(Math.max(0, ...offers.map((o) => o.number)) + 1)); }}>+ Add offer</button></header>
+      {feedback && <p className={`admin-feedback ${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.message}</p>}
       {editing ? (
         <section className="admin-editor">
           <h2>{editing.id ? "Edit offer" : "Add offer"}</h2>
@@ -109,10 +136,17 @@ export default function AdminOffers({ initial }: { initial: Offer[] }) {
           </div>
           <div className={margin < 40 ? "admin-margin admin-margin-warn" : "admin-margin"}>Profit: NPR {(editing.price - editing.cost).toLocaleString("en-IN")} · Margin: {margin.toFixed(1)}%
             {margin < 40 && " — below your target margin"}</div>
-          <div className="admin-actions"><button type="button" className="admin-save" onClick={save}>Save offer</button><button type="button" onClick={() => setEditing(null)}>Cancel</button></div>
+          <div className="admin-actions"><button type="button" className="admin-save" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save offer"}</button><button type="button" onClick={() => setEditing(null)} disabled={saving}>Cancel</button></div>
         </section>
       ) : (
         <>
+          <nav className="admin-status-tabs" aria-label="Filter offers by status">
+            {statusTabs.map((tab) => (
+              <button type="button" key={tab.value} aria-pressed={statusFilter === tab.value} onClick={() => setStatusFilter(tab.value)}>
+                {tab.label} <span>{statusCounts[tab.value]}</span>
+              </button>
+            ))}
+          </nav>
           <div className="admin-toolbar"><input aria-label="Search offers" placeholder="Search offers" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
           <div className="admin-list">
             {filtered.map((offer) => {
@@ -126,13 +160,14 @@ export default function AdminOffers({ initial }: { initial: Offer[] }) {
                   <div className="admin-row-actions">
                     <button type="button" onClick={() => update(offer.id, { status: offer.status === "live" ? "draft" : "live" })}>{offer.status === "live" ? "Set draft" : "Set live"}</button>
                     <button type="button" onClick={() => update(offer.id, { featured: !offer.featured })}>{offer.featured ? "Unfeature" : "Feature"}</button>
-                    <button type="button" onClick={() => setEditing({ ...offer })}>Edit</button>
+                    <button type="button" onClick={() => { setFeedback(null); setEditing({ ...offer }); }}>Edit</button>
                     {offer.slotsLimit != null && <button type="button" onClick={() => markBooked(offer)}>Mark as booked</button>}
                     <button type="button" onClick={() => removeOffer(offer)}>Delete</button>
                   </div>
                 </article>
               );
             })}
+            {filtered.length === 0 && <p className="admin-empty">No {statusFilter} offers match your search.</p>}
           </div>
         </>
       )}

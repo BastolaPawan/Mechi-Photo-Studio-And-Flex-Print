@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import OfferCard from "@/components/OfferCard";
 
 type PublicOffer = {
   number: number; slug: string; name: string; category: string; icon: string;
@@ -50,28 +51,7 @@ export default function OffersPage({ offers }: { offers: PublicOffer[] }) {
           ))}
         </div>
         <div className="offers-grid">
-          {filtered.map((offer) => {
-            const remaining = offer.slotsLimit == null ? null : Math.max(0, offer.slotsLimit - offer.slotsClaimed);
-            return (
-              <article className="offer-card" key={offer.slug}>
-                {offer.imageUrl && <img className="offer-card-image" src={offer.imageUrl} alt={offer.name} loading="lazy" />}
-                <div className="offer-card-top">
-                  <span className="offer-icon" aria-hidden="true">{offer.icon}</span>
-                  {offer.badge && <span className="offer-mini-badge">{offer.badge}</span>}
-                </div>
-                <h3>{offer.name}</h3>
-                <p className="offer-included">{offer.included}</p>
-                {remaining === 0 ? <p className="offer-sold">Sold out</p> :
-                  remaining !== null ? <p className="offer-scarcity">Only {remaining} left</p> :
-                  offer.scarcityText ? <p className="offer-scarcity">{offer.scarcityText}</p> : null}
-                <div className="offer-card-bottom">
-                  <strong>{npr(offer.price)}</strong>
-                  {remaining === 0 ? <button type="button" disabled>Sold out</button> :
-                    <a href={`/offers/${offer.slug}`}>Claim this offer</a>}
-                </div>
-              </article>
-            );
-          })}
+          {filtered.map((offer) => <OfferCard key={offer.slug} offer={offer} />)}
         </div>
       </section>
     </main>

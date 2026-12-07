@@ -1,6 +1,6 @@
 import SiteNav from "@/components/SiteNav";
-import Link from "next/link";
-import { prisma } from "@/lib/prisma";
+import OfferCard from "@/components/OfferCard";
+import { hasDatabaseUrl, prisma } from "@/lib/prisma";
 
 const services = [
   {
@@ -58,16 +58,31 @@ const gallery = [
   },
 ];
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const now = new Date();
-  const mangsirOffers = await prisma.offer.findMany({
-    where: { status: "live", featured: true, seasonTags: { has: "mangsir" }, AND: [
-      { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
-      { OR: [{ endsAt: null }, { endsAt: { gte: now } }] },
-    ] },
-    take: 3,
-    orderBy: [{ sortOrder: "asc" }, { number: "asc" }],
-  }).catch(() => []);
+  let liveOffers: Awaited<ReturnType<typeof prisma.offer.findMany>> = [];
+  if (hasDatabaseUrl()) {
+    try {
+      const offers = await prisma.offer.findMany({
+        where: {
+          status: "live",
+          OR: [{ startsAt: null }, { startsAt: { lte: now } }],
+        },
+        orderBy: [{ sortOrder: "asc" }, { number: "asc" }],
+      });
+      liveOffers = offers
+        .filter((offer) => !offer.endsAt || offer.endsAt >= now)
+        .filter((offer) => offer.slotsLimit == null || offer.slotsLimit - offer.slotsClaimed > 0);
+    } catch (error) {
+      console.error("Could not load dashboard offers:", error);
+    }
+  }
+  const visibleOffers = liveOffers.map(({ cost, status, createdAt, updatedAt, imageData, ...offer }) => ({
+    ...offer,
+    imageUrl: imageData ? `/api/offers/${encodeURIComponent(offer.slug)}/image` : null,
+  }));
   return (
     <main>
       <SiteNav />
@@ -105,19 +120,14 @@ export default async function Home() {
         </div>
       </header>
 
-      {mangsirOffers.length > 0 && (
-        <section className="mangsir-strip" aria-label="This Mangsir offers">
-          <div className="wrap mangsir-strip-inner">
-            <div className="mangsir-strip-heading"><p>This Mangsir</p><h2>Featured offers</h2></div>
-            <div className="mangsir-strip-list">
-              {mangsirOffers.map((offer) => (
-                <Link href={`/offers/${offer.slug}`} key={offer.slug}>
-                  <span aria-hidden="true">{offer.icon}</span>
-                  <b>{offer.name}</b>
-                  <strong>NPR {offer.price.toLocaleString("en-IN")}</strong>
-                </Link>
-              ))}
-            </div>
+      {visibleOffers.length > 0 && (
+        <section className="offers-catalog" aria-label="Live offers">
+          <div className="offers-heading">
+            <p className="eyebrow"><span /> Live offers</p>
+            <h2>Current offers</h2>
+          </div>
+          <div className="offers-grid">
+            {visibleOffers.map((offer) => <OfferCard key={offer.slug} offer={offer} />)}
           </div>
         </section>
       )}
